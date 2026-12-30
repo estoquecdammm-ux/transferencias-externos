@@ -82,9 +82,11 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getFirestore,collection,addDoc,deleteDoc,doc,updateDoc,onSnapshot,query,orderBy,getDocs,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const FIREBASE_CONFIG={apiKey:"...",authDomain:"...",projectId:"...",storageBucket:"...",messagingSenderId:"...",appId:"..."};
-let db=null,online=false;
-try{db=getFirestore(initializeApp(FIREBASE_CONFIG));online=true}catch(e){}
+let db=null,online=false,appFB=null;
+try{appFB=initializeApp(FIREBASE_CONFIG);db=getFirestore(appFB);online=true}catch(e){}
+const pronto=online?signInAnonymously(getAuth(appFB)).catch(()=>null):Promise.resolve(null);
 let CAT=new Map(),transf=JSON.parse(localStorage.getItem('extTransf')||'[]'),pedidos=JSON.parse(localStorage.getItem('extPedidos')||'[]');
 const $=id=>document.getElementById(id),hoje=()=>new Date().toISOString().slice(0,10);
 const fmt=d=>d?d.split('-').reverse().join('/'):'—';
@@ -104,7 +106,7 @@ const desc=c=>CAT.get(String(c).trim())||'';
 $('tCod').oninput=e=>$('tDesc').textContent=desc(e.target.value)||'Código não achado no banco — confere a digitação.';
 $('pCod').oninput=e=>$('pDesc').firstChild.textContent=(desc(e.target.value)||'Código não achado no banco — confere a digitação.')+' Chegada prevista: ';
 function salvar(){localStorage.setItem('extTransf',JSON.stringify(transf));localStorage.setItem('extPedidos',JSON.stringify(pedidos))}
-async function gravar(col,item){if(online){try{await addDoc(collection(db,col),item);return}catch(e){}} }
+async function gravar(col,item){if(online){await pronto;try{const r=await addDoc(collection(db,col),item);item.id=r.id;salvar()}catch(e){alert('Não salvou na nuvem! Confere a internet e tenta de novo.')}}}
 window.addTransf=async()=>{
  const item={data:$('tData').value,codigo:$('tCod').value.trim(),descricao:desc($('tCod').value),qtd:+$('tQtd').value||0,nf:$('tNF').value.trim(),barracao:$('tBar').value.trim(),criadoEm:Date.now()};
  if(!item.data||!item.barracao||!item.codigo||!item.qtd)return alert('Preenche data, barracão, código e quantidade.');
@@ -117,9 +119,9 @@ window.addPedido=async()=>{
  pedidos.unshift(item);salvar();render();gravar('pedidos_d1',item);
  $('pCod').value='';$('pQtd').value=1;$('pDesc').firstChild.textContent='Registrado! Próximo? Chegada prevista: ';
 };
-window.delT=i=>{if(confirm('Excluir esta transferência?')){transf.splice(i,1);salvar();render()}};
-window.delP=i=>{if(confirm('Excluir este pedido?')){pedidos.splice(i,1);salvar();render()}};
-window.receber=i=>{pedidos[i].status=pedidos[i].status==='pendente'?'recebido':'pendente';salvar();render()};
+window.delT=async i=>{if(confirm('Excluir esta transferência?')){const it=transf[i];transf.splice(i,1);salvar();render();if(online&&it.id){await pronto;try{await deleteDoc(doc(db,'transf_externas',it.id))}catch(e){}}}};
+window.delP=async i=>{if(confirm('Excluir este pedido?')){const it=pedidos[i];pedidos.splice(i,1);salvar();render();if(online&&it.id){await pronto;try{await deleteDoc(doc(db,'pedidos_d1',it.id))}catch(e){}}}};
+window.receber=async i=>{pedidos[i].status=pedidos[i].status==='pendente'?'recebido':'pendente';salvar();render();if(online&&pedidos[i].id){await pronto;try{await updateDoc(doc(db,'pedidos_d1',pedidos[i].id),{status:pedidos[i].status})}catch(e){}}};
 window.transferirPedido=async i=>{
  const p=pedidos[i],bar=$('bar-'+i).value.trim(),nf=$('nf-'+i).value.trim();
  if(!bar||!nf)return alert('Coloca o barracão que tu pegou e a NF.');
@@ -204,12 +206,12 @@ window.addAdm=async()=>{
  $('aNome').value='';$('aPin').value='';
 };
 window.delAdm=async id=>{if(confirm('Tirar este ADM?')){try{await deleteDoc(doc(db,'transf_adms',id))}catch(e){}}};
-if(online)onSnapshot(collection(db,'transf_adms'),snap=>{ADMS_EXT=snap.docs.map(d=>({id:d.id,...d.data()}));
+if(online)pronto.then(()=>onSnapshot(collection(db,'transf_adms'),snap=>{ADMS_EXT=snap.docs.map(d=>({id:d.id,...d.data()}));
  $('listaAdms').innerHTML=ADMS_EXT.length?ADMS_EXT.map(a=>`<div class="bar"><span>${a.nome}</span><small style="flex:1">ADM das Transferências</small><button class="btn2" onclick="delAdm('${a.id}')">Tirar</button></div>`).join(''):'<small>Nenhum ADM cadastrado ainda — só o fantasma entra.</small>';
-},()=>{});
+},()=>{}));
 catalogo().then(render);render();
-if(online){
- const ouvir=(col,set)=>onSnapshot(query(collection(db,col),orderBy('criadoEm','desc')),s=>{if(s.size){set(s.docs.map(d=>({id:d.id,...d.data()})));salvar();render()}},()=>{});
+if(online)pronto.then(()=>{
+ const ouvir=(col,set)=>onSnapshot(query(collection(db,col),orderBy('criadoEm','desc')),s=>{set(s.docs.map(d=>({id:d.id,...d.data()})));salvar();render()},()=>{});
  ouvir('transf_externas',v=>transf=v);ouvir('pedidos_d1',v=>pedidos=v);
-}
+});
 </script></body></html>
