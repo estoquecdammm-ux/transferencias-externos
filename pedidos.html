@@ -37,7 +37,7 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 <div class="card"><h3>ADMs das Transferências</h3>
 <p><small>Lista própria deste app, separada dos ADMs do Rota MM. Só quem está aqui entra no Resumo e no D+1.</small></p>
 <div class="grid"><label>Nome<input id="aNome" placeholder="Nome do ADM"></label>
-<label>PIN (4 a 6)<input id="aPin" placeholder="PIN dele"></label></div>
+<label>PIN padrão (4 a 6)<input id="aPin" placeholder="PIN padrão — ele troca no 1º acesso"></label></div>
 <p><button class="btn" onclick="addAdm()">CADASTRAR ADM</button></p>
 <div id="listaAdms"></div></div>
 </section>
@@ -172,10 +172,21 @@ window.loginAdm=async()=>{
  const nome=prompt('Nome do ADM:');if(nome===null)return;
  const pin=prompt('PIN do ADM:');if(pin===null)return;
  let ok=false,quem=nome.trim();
+ let admDoc=null;
  try{const snap=await getDocs(collection(db,'transf_adms'));const h=await hashPin(pin);
   snap.forEach(d=>{const a=d.data();const mesmoNome=String(a.nome||'').toLowerCase().trim()===quem.toLowerCase();
-   if(mesmoNome&&a.ativo!==false&&(a.pinHash===h||a.pin===pin)){ok=true;quem=a.nome}});
+   if(mesmoNome&&a.ativo!==false&&(a.pinHash===h||a.pin===pin)){ok=true;quem=a.nome;admDoc={id:d.id,...a}}});
  }catch(e){}
+ if(ok&&admDoc&&(admDoc.trocarPin||admDoc.pinPadrao)){
+  let novo='';
+  while(!/^[A-Za-z0-9]{4,6}$/.test(novo)||novo===pin){
+   novo=prompt('Primeiro acesso: crie teu PIN pessoal (4 a 6 caracteres, diferente do padrão):');
+   if(novo===null)return alert('Sem trocar o PIN não entra.');
+   if(novo===pin)alert('O novo PIN não pode ser igual ao padrão.');
+  }
+  try{await updateDoc(doc(db,'transf_adms',admDoc.id),{pinHash:await hashPin(novo),pinPadrao:false,trocarPin:false})}catch(e){}
+  alert('PIN trocado! Da próxima vez usa o teu PIN pessoal.');
+ }
  if(!ok&&pin===PIN_ADM){ok=true;quem='Mateus (fantasma)'}
  if(ok){sessionStorage.setItem('extAdm',quem);mostrarAdm();alert('ADM liberado: '+quem)}else alert('Nome ou PIN errado.');
 };
@@ -188,7 +199,7 @@ window.addAdm=async()=>{
  const nome=$('aNome').value.trim(),pin=$('aPin').value.trim();
  if(!nome||!/^[A-Za-z0-9]{4,6}$/.test(pin))return alert('Nome e PIN de 4 a 6 caracteres.');
  const id=nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
- try{await setDoc(doc(db,'transf_adms',id),{nome,pinHash:await hashPin(pin),ativo:true,criadoEm:Date.now()});alert('ADM cadastrado: '+nome)}catch(e){alert('Não salvou na nuvem — regras do Firebase ainda não liberadas.')}
+ try{await setDoc(doc(db,'transf_adms',id),{nome,pinHash:await hashPin(pin),pinPadrao:true,trocarPin:true,ativo:true,criadoEm:Date.now()});alert('ADM cadastrado: '+nome+'. No primeiro acesso ele vai ter que trocar o PIN.')}catch(e){alert('Não salvou na nuvem — regras do Firebase ainda não liberadas.')}
  $('aNome').value='';$('aPin').value='';
 };
 window.delAdm=async id=>{if(confirm('Tirar este ADM?')){try{await deleteDoc(doc(db,'transf_adms',id))}catch(e){}}};
