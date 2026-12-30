@@ -44,7 +44,7 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 
 <section id="aba-transf" class="aba on">
 <div class="card"><h3>Pedidos para transferir</h3>
-<p><small>Estes são os pedidos D+1 que devem vir hoje. Pegou o produto? Coloca o barracão que tu pegou e a NF, e toca no botão verde.</small></p>
+<p><small>Estes são os pedidos D+1, sincronizados na hora. Pegou o produto? Coloca o barracão que tu pegou e a NF, e toca no botão verde.</small></p>
 <div id="paraTransferir"></div></div>
 <div class="card"><h3>Nova transferência</h3>
 <div class="grid">
@@ -155,11 +155,11 @@ window.render=function(){
  $('listaPedidos').innerHTML=tabP(lp);
  $('dashPend').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'));
  $('dashAmanha').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'&&p.chegada===mais1(hoje())));
- const pt=lp.filter(([p])=>p.status==='pendente'&&p.chegada<=hoje());
+ const pt=lp.filter(([p])=>p.status==='pendente').sort((a,b)=>(a[0].chegada||'').localeCompare(b[0].chegada||''));
  $('paraTransferir').innerHTML=pt.length?pt.map(([p,i])=>`<div class="card" style="background:var(--card2)">
   <div style="font-size:20px"><b>${p.qtd} x ${p.codigo}</b></div>
   <div>${p.descricao||desc(p.codigo)}</div>
-  <small>Pedido de ${fmt(p.data)} · estava no barracão: <b>${p.barracao}</b></small>
+  <small>Pedido de ${fmt(p.data)} · <b>${p.chegada<=hoje()?'chega HOJE':p.chegada===mais1(hoje())?'chega AMANHÃ ('+fmt(p.chegada)+')':'chega '+fmt(p.chegada)}</b> · estava no barracão: <b>${p.barracao}</b></small>
   <div class="grid" style="margin-top:10px">
    <label>Barracão que tu pegou<input id="bar-${i}" value="${p.barracao||''}"></label>
    <label>NF que tu faturou<input id="nf-${i}" inputmode="numeric" placeholder="Número da NF"></label>
