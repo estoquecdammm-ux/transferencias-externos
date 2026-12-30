@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Transferências Externos — CDAM</title>
+<title>Externos CDAM</title>
 <style>
 :root{--bg:#171114;--card:#241a1e;--card2:#2d2026;--line:#4a3038;--txt:#f5ecee;--mut:#c9a7b0;--red:#c8102e;--wine:#7a1226;--ok:#2e9e5b;--warn:#e0a100}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:radial-gradient(1000px 500px at 50% -100px,#4a1220,var(--bg));color:var(--txt)}
@@ -18,12 +18,11 @@ table{width:100%;border-collapse:collapse;font-size:17px}th,td{padding:9px 8px;b
 small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;padding:10px}
 @media(max-width:640px){table{font-size:12px}th,td{padding:7px 4px}}
 </style></head><body>
-<header><div class="logo">LOJAS MM · CDAM</div><h1>Transferências dos Barracões Externos</h1><p>Anote a transferência, faça o pedido D+1 e veja o resumo</p><p id="status"><small>Carregando banco de produtos…</small></p></header>
+<header><div class="logo">LOJAS MM · CDAM</div><h1 id="titulo" onclick="fantasma()">Externos CDAM</h1><p>Anote a transferência, faça o pedido D+1 e veja o resumo</p><p id="status"><small>Carregando banco de produtos…</small></p></header>
 <nav>
 <button data-aba="transf" class="on">Transferências</button>
 <button data-aba="dash" class="adm" style="display:none">Resumo</button>
 <button data-aba="pedidos" class="adm" style="display:none">Pedidos D+1</button>
-<button id="btnAdm" onclick="loginAdm()">Entrar como ADM</button>
 </nav>
 <main>
 <section id="aba-dash" class="aba">
@@ -34,6 +33,12 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 <div class="card"><h3>Produtos mais transferidos</h3><div id="topProd"></div></div>
 </div>
 <div class="card"><h3>Pedidos esperando chegar</h3><div id="dashPend"></div></div>
+<div class="card"><h3>ADMs das Transferências</h3>
+<p><small>Lista própria deste app, separada dos ADMs do Rota MM. Só quem está aqui entra no Resumo e no D+1.</small></p>
+<div class="grid"><label>Nome<input id="aNome" placeholder="Nome do ADM"></label>
+<label>PIN (4 a 6)<input id="aPin" placeholder="PIN dele"></label></div>
+<p><button class="btn" onclick="addAdm()">CADASTRAR ADM</button></p>
+<div id="listaAdms"></div></div>
 </section>
 
 <section id="aba-transf" class="aba on">
@@ -72,7 +77,7 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,collection,addDoc,deleteDoc,doc,updateDoc,onSnapshot,query,orderBy} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,deleteDoc,doc,updateDoc,onSnapshot,query,orderBy,getDocs,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const FIREBASE_CONFIG={apiKey:"...",authDomain:"...",projectId:"...",storageBucket:"...",messagingSenderId:"...",appId:"..."};
 let db=null,online=false;
 try{db=getFirestore(initializeApp(FIREBASE_CONFIG));online=true}catch(e){}
@@ -137,13 +142,35 @@ window.render=function(){
  $('dashPend').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'));
 };
 const PIN_ADM='1234';
-window.loginAdm=()=>{
- if(sessionStorage.getItem('extAdm')==='1'){sessionStorage.removeItem('extAdm');location.reload();return}
- const pin=prompt('Digite o PIN do ADM:');
- if(pin===PIN_ADM){sessionStorage.setItem('extAdm','1');mostrarAdm()}else if(pin!==null)alert('PIN errado.');
+async function hashPin(pin){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(pin).trim()));return 'sha256:'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+window.loginAdm=async()=>{
+ if(sessionStorage.getItem('extAdm')){sessionStorage.removeItem('extAdm');location.reload();return}
+ const nome=prompt('Nome do ADM:');if(nome===null)return;
+ const pin=prompt('PIN do ADM:');if(pin===null)return;
+ let ok=false,quem=nome.trim();
+ try{const snap=await getDocs(collection(db,'transf_adms'));const h=await hashPin(pin);
+  snap.forEach(d=>{const a=d.data();const mesmoNome=String(a.nome||'').toLowerCase().trim()===quem.toLowerCase();
+   if(mesmoNome&&a.ativo!==false&&(a.pinHash===h||a.pin===pin)){ok=true;quem=a.nome}});
+ }catch(e){}
+ if(!ok&&pin===PIN_ADM){ok=true;quem='Mateus (fantasma)'}
+ if(ok){sessionStorage.setItem('extAdm',quem);mostrarAdm();alert('ADM liberado: '+quem)}else alert('Nome ou PIN errado.');
 };
-function mostrarAdm(){document.querySelectorAll('.adm').forEach(b=>b.style.display='');$('btnAdm').textContent='Sair do ADM'}
+function mostrarAdm(){document.querySelectorAll('.adm').forEach(b=>b.style.display='')}
+let toques=0,timerToque;
+window.fantasma=()=>{toques++;clearTimeout(timerToque);timerToque=setTimeout(()=>toques=0,1500);if(toques>=5){toques=0;loginAdm()}};
 if(sessionStorage.getItem('extAdm')==='1')mostrarAdm();
+let ADMS_EXT=[];
+window.addAdm=async()=>{
+ const nome=$('aNome').value.trim(),pin=$('aPin').value.trim();
+ if(!nome||!/^[A-Za-z0-9]{4,6}$/.test(pin))return alert('Nome e PIN de 4 a 6 caracteres.');
+ const id=nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
+ try{await setDoc(doc(db,'transf_adms',id),{nome,pinHash:await hashPin(pin),ativo:true,criadoEm:Date.now()});alert('ADM cadastrado: '+nome)}catch(e){alert('Não salvou na nuvem — regras do Firebase ainda não liberadas.')}
+ $('aNome').value='';$('aPin').value='';
+};
+window.delAdm=async id=>{if(confirm('Tirar este ADM?')){try{await deleteDoc(doc(db,'transf_adms',id))}catch(e){}}};
+if(online)onSnapshot(collection(db,'transf_adms'),snap=>{ADMS_EXT=snap.docs.map(d=>({id:d.id,...d.data()}));
+ $('listaAdms').innerHTML=ADMS_EXT.length?ADMS_EXT.map(a=>`<div class="bar"><span>${a.nome}</span><small style="flex:1">ADM das Transferências</small><button class="btn2" onclick="delAdm('${a.id}')">Tirar</button></div>`).join(''):'<small>Nenhum ADM cadastrado ainda — só o fantasma entra.</small>';
+},()=>{});
 catalogo().then(render);render();
 if(online){
  const ouvir=(col,set)=>onSnapshot(query(collection(db,col),orderBy('criadoEm','desc')),s=>{if(s.size){set(s.docs.map(d=>d.data()));salvar();render()}},()=>{});
