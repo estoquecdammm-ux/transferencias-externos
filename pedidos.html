@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Externos CDAM — Pedidos D+1</title>
+<style>
+:root{--bg:#171114;--card:#241a1e;--card2:#2d2026;--line:#4a3038;--txt:#f5ecee;--mut:#c9a7b0;--red:#c8102e;--wine:#7a1226;--ok:#2e9e5b;--warn:#e0a100}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:radial-gradient(1000px 500px at 50% -100px,#4a1220,var(--bg));color:var(--txt)}
+header{padding:18px 16px 8px;text-align:center}header .logo{font-weight:900;letter-spacing:2px;font-size:13px;color:#ff8fa3}header h1{margin:4px 0;font-size:26px}header p{margin:0;color:var(--mut);font-size:16px}
+nav{display:flex;gap:8px;justify-content:center;padding:14px;flex-wrap:wrap}nav button{background:var(--card);color:var(--txt);border:1px solid var(--line);padding:16px 24px;font-size:19px;border-radius:999px;cursor:pointer;font-weight:700}nav button.on{background:var(--red);border-color:var(--red)}
+main{max-width:1100px;margin:auto;padding:0 14px 40px}.aba{display:none}.aba.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+label{font-size:16px;font-weight:700;color:var(--mut);display:block}input,select{width:100%;margin-top:4px;padding:11px;border-radius:10px;border:1px solid var(--line);background:#1b1216;color:var(--txt);font-size:19px;padding:15px}
+.btn{background:var(--red);color:#fff;border:0;padding:18px 26px;font-size:20px;width:100%;border-radius:10px;font-weight:800;cursor:pointer}.btn2{background:var(--card2);color:var(--txt);border:1px solid var(--line);padding:8px 12px;border-radius:8px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:17px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-size:12px;text-transform:uppercase}
+.kpi{font-size:32px;font-weight:900}.kpil{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}.pend{background:#5a4300;color:#ffd75e}.rec{background:#0f3d24;color:#6fe3a1}
+.bar{display:flex;align-items:center;gap:10px;margin:7px 0}.bar span{width:150px;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.track{flex:1;background:#1b1216;border-radius:99px;height:16px}.fill{height:100%;background:linear-gradient(90deg,var(--wine),var(--red));border-radius:99px}
+small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;padding:10px}
+@media(max-width:640px){table{font-size:12px}th,td{padding:7px 4px}}
+</style></head><body>
+<header><div class="logo">LOJAS MM · CDAM</div><h1 id="titulo" onclick="fantasma()">Externos CDAM — Pedidos</h1><p>Área ADM: pedidos D+1 e resumo</p><p id="status"><small>Carregando banco de produtos…</small></p></header>
+<nav>
+<button data-aba="pedidos" class="on">Pedidos D+1</button>
+<button data-aba="dash">Resumo</button>
+<button onclick="loginAdm()">Entrar / Sair ADM</button>
+</nav>
+<main>
+<section id="aba-dash" class="aba">
+<div class="grid" id="kpis"></div>
+<div class="card"><h3>Peças que vieram — últimos 7 dias</h3><div id="chartDias"></div></div>
+<div class="grid">
+<div class="card"><h3>Pedidos D+1 por barracão</h3><div id="chartBarracao"></div></div>
+<div class="card"><h3>Produtos mais transferidos</h3><div id="topProd"></div></div>
+</div>
+<div class="card"><h3>Carregamentos de amanhã</h3><p><small>Pedidos D+1 feitos hoje, pra carregar amanhã.</small></p><div id="dashAmanha"></div></div>
+<div class="card"><h3>Pedidos esperando chegar</h3><div id="dashPend"></div></div>
+<div class="card"><h3>ADMs das Transferências</h3>
+<p><small>Lista própria deste app, separada dos ADMs do Rota MM. Só quem está aqui entra no Resumo e no D+1.</small></p>
+<div class="grid"><label>Nome<input id="aNome" placeholder="Nome do ADM"></label>
+<label>PIN (4 a 6)<input id="aPin" placeholder="PIN dele"></label></div>
+<p><button class="btn" onclick="addAdm()">CADASTRAR ADM</button></p>
+<div id="listaAdms"></div></div>
+</section>
+
+<section id="aba-transf" class="aba" style="display:none">
+<div class="card"><h3>Pedidos para transferir</h3>
+<p><small>Estes são os pedidos D+1 que devem vir hoje. Pegou o produto? Coloca o barracão que tu pegou e a NF, e toca no botão verde.</small></p>
+<div id="paraTransferir"></div></div>
+<div class="card"><h3>Nova transferência</h3>
+<div class="grid">
+<label>Data<input type="date" id="tData"></label>
+<label>Barracão<input id="tBar" list="barracoes" placeholder="De qual barracão veio"></label>
+<label>Código do produto<input id="tCod" list="produtos" placeholder="Ex.: 67299.1.0" autocomplete="off"></label>
+<label>Quantidade<input type="number" id="tQtd" min="1" value="1"></label>
+<label>NF<input id="tNF" placeholder="Número da NF" inputmode="numeric"></label>
+</div>
+<p><small id="tDesc">Digite o código que a descrição aparece sozinha.</small></p>
+<button class="btn" onclick="addTransf()">SALVAR TRANSFERÊNCIA</button>
+</div>
+<div class="card"><h3>Transferências registradas</h3>
+<label>Filtrar por data<input type="date" id="fData" onchange="render()"></label>
+<div id="listaTransf" style="margin-top:10px"></div></div>
+</section>
+
+<section id="aba-pedidos" class="aba on">
+<div class="card"><h3>Novo pedido D+1</h3>
+<div class="grid">
+<label>Data do pedido<input type="date" id="pData"></label>
+<label>Código do produto<input id="pCod" list="produtos" placeholder="Ex.: 67299.1.0" autocomplete="off"></label>
+<label>Quantidade<input type="number" id="pQtd" min="1" value="1"></label>
+<label>Barracão<input id="pBar" list="barracoes" placeholder="Qual barracão está o produto"></label>
+</div>
+<p><small id="pDesc">Digite o código que a descrição aparece sozinha. Chegada prevista: <b id="pChegada">—</b></small></p>
+<button class="btn" onclick="addPedido()">SALVAR PEDIDO</button>
+</div>
+<div class="card"><h3>Pedidos D+1</h3><div id="listaPedidos"></div></div>
+</section>
+</main>
+<datalist id="produtos"></datalist><datalist id="barracoes"></datalist>
+<footer>Desenvolvido por Mateus Przibiovicz</footer>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,addDoc,deleteDoc,doc,updateDoc,onSnapshot,query,orderBy,getDocs,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const FIREBASE_CONFIG={apiKey:"...",authDomain:"...",projectId:"...",storageBucket:"...",messagingSenderId:"...",appId:"..."};
+let db=null,online=false;
+try{db=getFirestore(initializeApp(FIREBASE_CONFIG));online=true}catch(e){}
+let CAT=new Map(),transf=JSON.parse(localStorage.getItem('extTransf')||'[]'),pedidos=JSON.parse(localStorage.getItem('extPedidos')||'[]');
+const $=id=>document.getElementById(id),hoje=()=>new Date().toISOString().slice(0,10);
+const fmt=d=>d?d.split('-').reverse().join('/'):'—';
+const mais1=d=>{if(!d)return'';const x=new Date(d+'T12:00');x.setDate(x.getDate()+1);return x.toISOString().slice(0,10)};
+$('tData').value=hoje();$('pData').value=hoje();$('pChegada').textContent=fmt(mais1(hoje()));
+$('pData').onchange=e=>$('pChegada').textContent=fmt(mais1(e.target.value));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.aba').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('aba-'+b.dataset.aba).classList.add('on')});
+async function catalogo(){
+ try{const r=await fetch('https://produtos-cdam.vercel.app/custos.json');const j=await r.json();
+  j.forEach(p=>CAT.set(String(p.codigo),p.descricao||''));
+  $('produtos').innerHTML=j.slice(0,4000).map(p=>`<option value="${p.codigo}">${(p.descricao||'').replace(/"/g,'')}</option>`).join('');
+  $('status').innerHTML=`<small>Banco de produtos: ${CAT.size.toLocaleString('pt-BR')} produtos · ${online?'nuvem conectada':'modo local'}</small>`;
+ }catch(e){$('status').innerHTML='<small>Não carregou o banco de produtos — descrição pode ser digitada na mão depois.</small>'}
+}
+const desc=c=>CAT.get(String(c).trim())||'';
+$('tCod').oninput=e=>$('tDesc').textContent=desc(e.target.value)||'Código não achado no banco — confere a digitação.';
+$('pCod').oninput=e=>$('pDesc').firstChild.textContent=(desc(e.target.value)||'Código não achado no banco — confere a digitação.')+' Chegada prevista: ';
+function salvar(){localStorage.setItem('extTransf',JSON.stringify(transf));localStorage.setItem('extPedidos',JSON.stringify(pedidos))}
+async function gravar(col,item){if(online){try{await addDoc(collection(db,col),item);return}catch(e){}} }
+window.addTransf=async()=>{
+ const item={data:$('tData').value,codigo:$('tCod').value.trim(),descricao:desc($('tCod').value),qtd:+$('tQtd').value||0,nf:$('tNF').value.trim(),barracao:$('tBar').value.trim(),criadoEm:Date.now()};
+ if(!item.data||!item.barracao||!item.codigo||!item.qtd)return alert('Preenche data, barracão, código e quantidade.');
+ transf.unshift(item);salvar();render();gravar('transf_externas',item);
+ $('tCod').value='';$('tQtd').value=1;$('tNF').value='';$('tDesc').textContent='Registrado! Próximo?';
+};
+window.addPedido=async()=>{
+ const item={data:$('pData').value,chegada:mais1($('pData').value),codigo:$('pCod').value.trim(),descricao:desc($('pCod').value),qtd:+$('pQtd').value||0,barracao:$('pBar').value.trim(),status:'pendente',criadoEm:Date.now()};
+ if(!item.data||!item.codigo||!item.qtd||!item.barracao)return alert('Preenche data, código, quantidade e barracão.');
+ pedidos.unshift(item);salvar();render();gravar('pedidos_d1',item);
+ $('pCod').value='';$('pQtd').value=1;$('pDesc').firstChild.textContent='Registrado! Próximo? Chegada prevista: ';
+};
+window.delT=i=>{if(confirm('Excluir esta transferência?')){transf.splice(i,1);salvar();render()}};
+window.delP=i=>{if(confirm('Excluir este pedido?')){pedidos.splice(i,1);salvar();render()}};
+window.receber=i=>{pedidos[i].status=pedidos[i].status==='pendente'?'recebido':'pendente';salvar();render()};
+window.transferirPedido=async i=>{
+ const p=pedidos[i],bar=$('bar-'+i).value.trim(),nf=$('nf-'+i).value.trim();
+ if(!bar||!nf)return alert('Coloca o barracão que tu pegou e a NF.');
+ const item={data:hoje(),barracao:bar,codigo:p.codigo,descricao:p.descricao||desc(p.codigo),qtd:p.qtd,nf,pedidoId:p.id||'',criadoEm:Date.now()};
+ transf.unshift(item);p.status='recebido';salvar();render();gravar('transf_externas',item);
+ if(online&&p.id){try{await updateDoc(doc(db,'pedidos_d1',p.id),{status:'recebido',nfTransferencia:nf,barracaoPegou:bar})}catch(e){}}
+ alert('Transferência registrada! Obrigado.');
+};
+function barras(el,obj){
+ const max=Math.max(1,...Object.values(obj));
+ el.innerHTML=Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="bar"><span>${k}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><b>${v}</b></div>`).join('')||'<small>Nada ainda.</small>';
+}
+window.render=function(){
+ const mes=hoje().slice(0,7),tm=transf.filter(t=>t.data.startsWith(mes)),pend=pedidos.filter(p=>p.status==='pendente');
+ $('kpis').innerHTML=[
+  ['Transferências no mês',tm.length],['Peças no mês',tm.reduce((s,t)=>s+t.qtd,0)],
+  ['NFs no mês',new Set(tm.map(t=>t.nf).filter(Boolean)).size],
+  ['Pedidos D+1 pendentes',pend.length],['Peças D+1 pendentes',pend.reduce((s,p)=>s+p.qtd,0)],
+  ['Chegando amanhã',pend.filter(p=>p.chegada===mais1(hoje())).reduce((s,p)=>s+p.qtd,0)+' peças']
+ ].map(([l,v])=>`<div class="card"><div class="kpil">${l}</div><div class="kpi">${v}</div></div>`).join('');
+ const dias={};for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);dias[fmt(d.toISOString().slice(0,10)).slice(0,5)]=0}
+ transf.forEach(t=>{const k=fmt(t.data).slice(0,5);if(k in dias)dias[k]+=t.qtd});
+ barras($('chartDias'),dias);
+ const porBar={};pend.forEach(p=>porBar[p.barracao]=(porBar[p.barracao]||0)+p.qtd);barras($('chartBarracao'),porBar);
+ const top={};transf.forEach(t=>top[t.codigo]=(top[t.codigo]||0)+t.qtd);
+ $('topProd').innerHTML=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([c,q])=>`<div class="bar"><span>${c}</span><small style="flex:1">${desc(c)}</small><b>${q}</b></div>`).join('')||'<small>Nada ainda.</small>';
+ $('barracoes').innerHTML=[...new Set([...pedidos.map(p=>p.barracao),...transf.map(t=>t.barracao)].filter(Boolean))].map(b=>`<option value="${b}">`).join('');
+ const f=$('fData').value,lt=transf.map((t,i)=>[t,i]).filter(([t])=>!f||t.data===f);
+ $('listaTransf').innerHTML=lt.length?`<table><tr><th>Data</th><th>Barracão</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>NF</th><th></th></tr>${lt.map(([t,i])=>`<tr><td>${fmt(t.data)}</td><td>${t.barracao||'—'}</td><td>${t.codigo}</td><td>${t.descricao||desc(t.codigo)}</td><td>${t.qtd}</td><td>${t.nf||'—'}</td><td><button class="btn2" onclick="delT(${i})">Excluir</button></td></tr>`).join('')}</table>`:'<small>Nenhuma transferência.</small>';
+ const lp=pedidos.map((p,i)=>[p,i]);
+ const tabP=arr=>arr.length?`<table><tr><th>Pedido</th><th>Chegada</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Barracão</th><th>Status</th><th></th></tr>${arr.map(([p,i])=>`<tr><td>${fmt(p.data)}</td><td>${fmt(p.chegada)}</td><td>${p.codigo}</td><td>${p.descricao||desc(p.codigo)}</td><td>${p.qtd}</td><td>${p.barracao}</td><td><span class="tag ${p.status==='pendente'?'pend':'rec'}">${p.status}</span></td><td><button class="btn2" onclick="receber(${i})">${p.status==='pendente'?'Recebi':'Reabrir'}</button> <button class="btn2" onclick="delP(${i})">Excluir</button></td></tr>`).join('')}</table>`:'<small>Nenhum pedido.</small>';
+ $('listaPedidos').innerHTML=tabP(lp);
+ $('dashPend').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'));
+ $('dashAmanha').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'&&p.chegada===mais1(hoje())));
+ const pt=lp.filter(([p])=>p.status==='pendente'&&p.chegada<=hoje());
+ $('paraTransferir').innerHTML=pt.length?pt.map(([p,i])=>`<div class="card" style="background:var(--card2)">
+  <div style="font-size:20px"><b>${p.qtd} x ${p.codigo}</b></div>
+  <div>${p.descricao||desc(p.codigo)}</div>
+  <small>Pedido de ${fmt(p.data)} · estava no barracão: <b>${p.barracao}</b></small>
+  <div class="grid" style="margin-top:10px">
+   <label>Barracão que tu pegou<input id="bar-${i}" value="${p.barracao||''}"></label>
+   <label>NF que tu faturou<input id="nf-${i}" inputmode="numeric" placeholder="Número da NF"></label>
+  </div>
+  <p><button class="btn" style="background:var(--ok)" onclick="transferirPedido(${i})">JÁ TRANSFERI</button></p>
+ </div>`).join(''):'<small>Nenhum pedido para transferir agora. Tudo em dia!</small>';
+};
+const PIN_ADM='1234';
+async function hashPin(pin){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(pin).trim()));return 'sha256:'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+window.loginAdm=async()=>{
+ if(sessionStorage.getItem('extAdm')){sessionStorage.removeItem('extAdm');location.reload();return}
+ const nome=prompt('Nome do ADM:');if(nome===null)return;
+ const pin=prompt('PIN do ADM:');if(pin===null)return;
+ let ok=false,quem=nome.trim();
+ try{const snap=await getDocs(collection(db,'transf_adms'));const h=await hashPin(pin);
+  snap.forEach(d=>{const a=d.data();const mesmoNome=String(a.nome||'').toLowerCase().trim()===quem.toLowerCase();
+   if(mesmoNome&&a.ativo!==false&&(a.pinHash===h||a.pin===pin)){ok=true;quem=a.nome}});
+ }catch(e){}
+ if(!ok&&pin===PIN_ADM){ok=true;quem='Mateus (fantasma)'}
+ if(ok){sessionStorage.setItem('extAdm',quem);mostrarAdm();alert('ADM liberado: '+quem)}else alert('Nome ou PIN errado.');
+};
+function mostrarAdm(){document.querySelectorAll('.adm').forEach(b=>b.style.display='')}
+let toques=0,timerToque;
+window.fantasma=()=>{toques++;clearTimeout(timerToque);timerToque=setTimeout(()=>toques=0,1500);if(toques>=5){toques=0;loginAdm()}};
+if(!sessionStorage.getItem('extAdm'))setTimeout(()=>loginAdm(),400);
+let ADMS_EXT=[];
+window.addAdm=async()=>{
+ const nome=$('aNome').value.trim(),pin=$('aPin').value.trim();
+ if(!nome||!/^[A-Za-z0-9]{4,6}$/.test(pin))return alert('Nome e PIN de 4 a 6 caracteres.');
+ const id=nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
+ try{await setDoc(doc(db,'transf_adms',id),{nome,pinHash:await hashPin(pin),ativo:true,criadoEm:Date.now()});alert('ADM cadastrado: '+nome)}catch(e){alert('Não salvou na nuvem — regras do Firebase ainda não liberadas.')}
+ $('aNome').value='';$('aPin').value='';
+};
+window.delAdm=async id=>{if(confirm('Tirar este ADM?')){try{await deleteDoc(doc(db,'transf_adms',id))}catch(e){}}};
+if(online)onSnapshot(collection(db,'transf_adms'),snap=>{ADMS_EXT=snap.docs.map(d=>({id:d.id,...d.data()}));
+ $('listaAdms').innerHTML=ADMS_EXT.length?ADMS_EXT.map(a=>`<div class="bar"><span>${a.nome}</span><small style="flex:1">ADM das Transferências</small><button class="btn2" onclick="delAdm('${a.id}')">Tirar</button></div>`).join(''):'<small>Nenhum ADM cadastrado ainda — só o fantasma entra.</small>';
+},()=>{});
+catalogo().then(render);render();
+if(online){
+ const ouvir=(col,set)=>onSnapshot(query(collection(db,col),orderBy('criadoEm','desc')),s=>{if(s.size){set(s.docs.map(d=>({id:d.id,...d.data()})));salvar();render()}},()=>{});
+ ouvir('transf_externas',v=>transf=v);ouvir('pedidos_d1',v=>pedidos=v);
+}
+</script></body></html>
