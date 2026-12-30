@@ -32,6 +32,7 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 <div class="card"><h3>Pedidos D+1 por barracão</h3><div id="chartBarracao"></div></div>
 <div class="card"><h3>Produtos mais transferidos</h3><div id="topProd"></div></div>
 </div>
+<div class="card"><h3>Carregamentos de amanhã</h3><p><small>Pedidos D+1 feitos hoje, pra carregar amanhã.</small></p><div id="dashAmanha"></div></div>
 <div class="card"><h3>Pedidos esperando chegar</h3><div id="dashPend"></div></div>
 <div class="card"><h3>ADMs das Transferências</h3>
 <p><small>Lista própria deste app, separada dos ADMs do Rota MM. Só quem está aqui entra no Resumo e no D+1.</small></p>
@@ -140,6 +141,7 @@ window.render=function(){
  const tabP=arr=>arr.length?`<table><tr><th>Pedido</th><th>Chegada</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Barracão</th><th>Status</th><th></th></tr>${arr.map(([p,i])=>`<tr><td>${fmt(p.data)}</td><td>${fmt(p.chegada)}</td><td>${p.codigo}</td><td>${p.descricao||desc(p.codigo)}</td><td>${p.qtd}</td><td>${p.barracao}</td><td><span class="tag ${p.status==='pendente'?'pend':'rec'}">${p.status}</span></td><td><button class="btn2" onclick="receber(${i})">${p.status==='pendente'?'Recebi':'Reabrir'}</button> <button class="btn2" onclick="delP(${i})">Excluir</button></td></tr>`).join('')}</table>`:'<small>Nenhum pedido.</small>';
  $('listaPedidos').innerHTML=tabP(lp);
  $('dashPend').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'));
+ $('dashAmanha').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'&&p.chegada===mais1(hoje())));
 };
 const PIN_ADM='1234';
 async function hashPin(pin){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(pin).trim()));return 'sha256:'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
