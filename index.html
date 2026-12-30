@@ -65,7 +65,8 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 <section id="aba-pedidos" class="aba">
 <div class="card"><h3>Novo pedido D+1</h3>
 <div class="grid">
-<label>Data do pedido<input type="date" id="pData"></label>
+<label>Data que está fazendo o pedido<input type="date" id="pData"></label>
+<label>Deve chegar na CDAM em<input type="date" id="pChegadaData"></label>
 <label>Código do produto<input id="pCod" list="produtos" placeholder="Ex.: 67299.1.0" autocomplete="off"></label>
 <label>Quantidade<input type="number" id="pQtd" min="1" value="1"></label>
 <label>Barracão<input id="pBar" list="barracoes" placeholder="Qual barracão está o produto"></label>
@@ -89,8 +90,9 @@ let CAT=new Map(),transf=JSON.parse(localStorage.getItem('extTransf')||'[]'),ped
 const $=id=>document.getElementById(id),hoje=()=>new Date().toISOString().slice(0,10);
 const fmt=d=>d?d.split('-').reverse().join('/'):'—';
 const mais1=d=>{if(!d)return'';const x=new Date(d+'T12:00');x.setDate(x.getDate()+1);return x.toISOString().slice(0,10)};
-$('tData').value=hoje();$('pData').value=hoje();$('pChegada').textContent=fmt(mais1(hoje()));
-$('pData').onchange=e=>$('pChegada').textContent=fmt(mais1(e.target.value));
+$('tData').value=hoje();$('pData').value=hoje();$('pChegadaData').value=mais1(hoje());$('pChegada').textContent=fmt(mais1(hoje()));
+$('pData').onchange=e=>{$('pChegadaData').value=mais1(e.target.value);$('pChegada').textContent=fmt(mais1(e.target.value))};
+$('pChegadaData').onchange=e=>$('pChegada').textContent=fmt(e.target.value);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,.aba').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('aba-'+b.dataset.aba).classList.add('on')});
 async function catalogo(){
  try{const r=await fetch('https://produtos-cdam.vercel.app/custos.json');const j=await r.json();
@@ -111,7 +113,7 @@ window.addTransf=async()=>{
  $('tCod').value='';$('tQtd').value=1;$('tNF').value='';$('tDesc').textContent='Registrado! Próximo?';
 };
 window.addPedido=async()=>{
- const item={data:$('pData').value,chegada:mais1($('pData').value),codigo:$('pCod').value.trim(),descricao:desc($('pCod').value),qtd:+$('pQtd').value||0,barracao:$('pBar').value.trim(),status:'pendente',criadoEm:Date.now()};
+ const item={data:$('pData').value,chegada:$('pChegadaData').value||mais1($('pData').value),codigo:$('pCod').value.trim(),descricao:desc($('pCod').value),qtd:+$('pQtd').value||0,barracao:$('pBar').value.trim(),status:'pendente',criadoEm:Date.now()};
  if(!item.data||!item.codigo||!item.qtd||!item.barracao)return alert('Preenche data, código, quantidade e barracão.');
  pedidos.unshift(item);salvar();render();gravar('pedidos_d1',item);
  $('pCod').value='';$('pQtd').value=1;$('pDesc').firstChild.textContent='Registrado! Próximo? Chegada prevista: ';
@@ -149,7 +151,7 @@ window.render=function(){
  const f=$('fData').value,lt=transf.map((t,i)=>[t,i]).filter(([t])=>!f||t.data===f);
  $('listaTransf').innerHTML=lt.length?`<table><tr><th>Data</th><th>Barracão</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>NF</th><th></th></tr>${lt.map(([t,i])=>`<tr><td>${fmt(t.data)}</td><td>${t.barracao||'—'}</td><td>${t.codigo}</td><td>${t.descricao||desc(t.codigo)}</td><td>${t.qtd}</td><td>${t.nf||'—'}</td><td><button class="btn2" onclick="delT(${i})">Excluir</button></td></tr>`).join('')}</table>`:'<small>Nenhuma transferência.</small>';
  const lp=pedidos.map((p,i)=>[p,i]);
- const tabP=arr=>arr.length?`<table><tr><th>Pedido</th><th>Chegada</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Barracão</th><th>Status</th><th></th></tr>${arr.map(([p,i])=>`<tr><td>${fmt(p.data)}</td><td>${fmt(p.chegada)}</td><td>${p.codigo}</td><td>${p.descricao||desc(p.codigo)}</td><td>${p.qtd}</td><td>${p.barracao}</td><td><span class="tag ${p.status==='pendente'?'pend':'rec'}">${p.status}</span></td><td><button class="btn2" onclick="receber(${i})">${p.status==='pendente'?'Recebi':'Reabrir'}</button> <button class="btn2" onclick="delP(${i})">Excluir</button></td></tr>`).join('')}</table>`:'<small>Nenhum pedido.</small>';
+ const tabP=arr=>arr.length?`<table><tr><th>Pedido feito em</th><th>Chega na CDAM</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Barracão</th><th>Status</th><th></th></tr>${arr.map(([p,i])=>`<tr><td>${fmt(p.data)}</td><td>${fmt(p.chegada)}</td><td>${p.codigo}</td><td>${p.descricao||desc(p.codigo)}</td><td>${p.qtd}</td><td>${p.barracao}</td><td><span class="tag ${p.status==='pendente'?'pend':'rec'}">${p.status}</span></td><td><button class="btn2" onclick="receber(${i})">${p.status==='pendente'?'Recebi':'Reabrir'}</button> <button class="btn2" onclick="delP(${i})">Excluir</button></td></tr>`).join('')}</table>`:'<small>Nenhum pedido.</small>';
  $('listaPedidos').innerHTML=tabP(lp);
  $('dashPend').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'));
  $('dashAmanha').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'&&p.chegada===mais1(hoje())));
