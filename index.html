@@ -43,6 +43,9 @@ small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;pad
 </section>
 
 <section id="aba-transf" class="aba on">
+<div class="card"><h3>Pedidos para transferir</h3>
+<p><small>Estes são os pedidos D+1 que devem vir hoje. Pegou o produto? Coloca o barracão que tu pegou e a NF, e toca no botão verde.</small></p>
+<div id="paraTransferir"></div></div>
 <div class="card"><h3>Nova transferência</h3>
 <div class="grid">
 <label>Data<input type="date" id="tData"></label>
@@ -116,6 +119,14 @@ window.addPedido=async()=>{
 window.delT=i=>{if(confirm('Excluir esta transferência?')){transf.splice(i,1);salvar();render()}};
 window.delP=i=>{if(confirm('Excluir este pedido?')){pedidos.splice(i,1);salvar();render()}};
 window.receber=i=>{pedidos[i].status=pedidos[i].status==='pendente'?'recebido':'pendente';salvar();render()};
+window.transferirPedido=async i=>{
+ const p=pedidos[i],bar=$('bar-'+i).value.trim(),nf=$('nf-'+i).value.trim();
+ if(!bar||!nf)return alert('Coloca o barracão que tu pegou e a NF.');
+ const item={data:hoje(),barracao:bar,codigo:p.codigo,descricao:p.descricao||desc(p.codigo),qtd:p.qtd,nf,pedidoId:p.id||'',criadoEm:Date.now()};
+ transf.unshift(item);p.status='recebido';salvar();render();gravar('transf_externas',item);
+ if(online&&p.id){try{await updateDoc(doc(db,'pedidos_d1',p.id),{status:'recebido',nfTransferencia:nf,barracaoPegou:bar})}catch(e){}}
+ alert('Transferência registrada! Obrigado.');
+};
 function barras(el,obj){
  const max=Math.max(1,...Object.values(obj));
  el.innerHTML=Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="bar"><span>${k}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><b>${v}</b></div>`).join('')||'<small>Nada ainda.</small>';
@@ -142,6 +153,17 @@ window.render=function(){
  $('listaPedidos').innerHTML=tabP(lp);
  $('dashPend').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'));
  $('dashAmanha').innerHTML=tabP(lp.filter(([p])=>p.status==='pendente'&&p.chegada===mais1(hoje())));
+ const pt=lp.filter(([p])=>p.status==='pendente'&&p.chegada<=hoje());
+ $('paraTransferir').innerHTML=pt.length?pt.map(([p,i])=>`<div class="card" style="background:var(--card2)">
+  <div style="font-size:20px"><b>${p.qtd} x ${p.codigo}</b></div>
+  <div>${p.descricao||desc(p.codigo)}</div>
+  <small>Pedido de ${fmt(p.data)} · estava no barracão: <b>${p.barracao}</b></small>
+  <div class="grid" style="margin-top:10px">
+   <label>Barracão que tu pegou<input id="bar-${i}" value="${p.barracao||''}"></label>
+   <label>NF que tu faturou<input id="nf-${i}" inputmode="numeric" placeholder="Número da NF"></label>
+  </div>
+  <p><button class="btn" style="background:var(--ok)" onclick="transferirPedido(${i})">JÁ TRANSFERI</button></p>
+ </div>`).join(''):'<small>Nenhum pedido para transferir agora. Tudo em dia!</small>';
 };
 const PIN_ADM='1234';
 async function hashPin(pin){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(pin).trim()));return 'sha256:'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
@@ -175,7 +197,7 @@ if(online)onSnapshot(collection(db,'transf_adms'),snap=>{ADMS_EXT=snap.docs.map(
 },()=>{});
 catalogo().then(render);render();
 if(online){
- const ouvir=(col,set)=>onSnapshot(query(collection(db,col),orderBy('criadoEm','desc')),s=>{if(s.size){set(s.docs.map(d=>d.data()));salvar();render()}},()=>{});
+ const ouvir=(col,set)=>onSnapshot(query(collection(db,col),orderBy('criadoEm','desc')),s=>{if(s.size){set(s.docs.map(d=>({id:d.id,...d.data()})));salvar();render()}},()=>{});
  ouvir('transf_externas',v=>transf=v);ouvir('pedidos_d1',v=>pedidos=v);
 }
 </script></body></html>
