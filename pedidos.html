@@ -18,11 +18,10 @@ table{width:100%;border-collapse:collapse;font-size:17px}th,td{padding:9px 8px;b
 small{color:var(--mut)}footer{text-align:center;color:#8a6a72;font-size:11px;padding:10px}
 @media(max-width:640px){table{font-size:12px}th,td{padding:7px 4px}}
 </style></head><body>
-<header><div class="logo">LOJAS MM · CDAM</div><h1 id="titulo" onclick="fantasma()">Externos CDAM — Pedidos</h1><p>Área ADM: pedidos D+1 e resumo</p><p id="status"><small>Carregando banco de produtos…</small></p></header>
+<header><div class="logo">LOJAS MM · CDAM</div><h1 id="titulo" onclick="fantasma()">Externos CDAM — Pedidos</h1><p>Pedidos D+1 e resumo — uso interno</p><p id="status"><small>Carregando banco de produtos…</small></p></header>
 <nav>
 <button data-aba="pedidos" class="on">Pedidos D+1</button>
 <button data-aba="dash">Resumo</button>
-<button onclick="loginAdm()">Entrar / Sair ADM</button>
 </nav>
 <main>
 <section id="aba-dash" class="aba">
@@ -195,7 +194,7 @@ window.loginAdm=async()=>{
 function mostrarAdm(){document.querySelectorAll('.adm').forEach(b=>b.style.display='')}
 let toques=0,timerToque;
 window.fantasma=()=>{toques++;clearTimeout(timerToque);timerToque=setTimeout(()=>toques=0,1500);if(toques>=5){toques=0;loginAdm()}};
-if(!sessionStorage.getItem('extAdm'))setTimeout(()=>loginAdm(),400);
+mostrarAdm();
 let ADMS_EXT=[];
 window.addAdm=async()=>{
  const nome=$('aNome').value.trim(),pin=$('aPin').value.trim();
